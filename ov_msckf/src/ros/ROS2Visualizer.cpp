@@ -505,7 +505,9 @@ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr ms
           closest_gimbalmsg = 0;
         }
         else if (it == gimbal_queue.end()) {
-          closest_gimbalmsg = gimbal_queue.size() -1;
+          // Wait for a future sample before pairing this camera frame.
+          // This avoids permanently binding to a stale trailing sample.
+          break;
         }
         else {
           const size_t hi = static_cast<size_t>(std::distance(gimbal_queue.begin(), it));
@@ -518,8 +520,8 @@ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr ms
         }
         
         // for ( size_t i = 0; )
+        _app->feed_gimbal_rot(gimbal_queue.at(closest_gimbalmsg));
         _app->feed_measurement_camera(camera_queue.at(0), gimbal_queue.at(closest_gimbalmsg));
-        _app->feed_gimbal_rot(gimbal_queue.at(closest_gimbalmsg));                  // Feeds the oldest gimbal-measurement BUT still not same timestamp as camera?
         visualize();
         
         double now = _node->now().seconds();
@@ -542,7 +544,7 @@ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr ms
 
         camera_queue.pop_front();
         // gimbal_queue.pop_front();
-        for (size_t i = 0; i <= closest_gimbalmsg; ++i) {
+        for (size_t i = 0; i < closest_gimbalmsg; ++i) {
           gimbal_queue.pop_front();
         }
 
