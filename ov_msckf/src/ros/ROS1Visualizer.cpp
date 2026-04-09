@@ -851,8 +851,8 @@ void ROS1Visualizer::publish_loopclosure_information() {
     return;
   if (_app->get_state()->_clones_IMU.find(active_tracks_time1) == _app->get_state()->_clones_IMU.end())
     return;
-  Eigen::Vector4d quat = _app->get_state()->_clones_IMU.at(active_tracks_time1)->quat();
-  Eigen::Vector3d pos = _app->get_state()->_clones_IMU.at(active_tracks_time1)->pos();
+  Eigen::Vector4d quat = _app->get_state()->_clones_IMU.at(active_tracks_time1).first->quat();
+  Eigen::Vector3d pos = _app->get_state()->_clones_IMU.at(active_tracks_time1).first->pos();
   if (active_tracks_time1 != active_tracks_time2)
     return;
 

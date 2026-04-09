@@ -111,8 +111,10 @@ void UpdaterMSCKF::update(std::shared_ptr<State> state, std::vector<std::shared_
       // PRINT_INFO(REDPURPLE "GIMBAL ROT USED FOR CAMERA-CLONES: %s\n" RESET, ss.str().c_str());
 
       // Get current camera pose
-      Eigen::Matrix<double, 3, 3> R_GtoCi = clone_imu.second.second->Rot() * clone_calib.second->Rot() * clone_imu.second.first->Rot();
-      Eigen::Matrix<double, 3, 1> p_CioinG = clone_imu.second.first->pos() - R_GtoCi.transpose() * clone_calib.second->pos();
+      Eigen::Matrix<double, 3, 3> R_gimbal = clone_imu.second.second->Rot();
+      Eigen::Matrix<double, 3, 3> R_GtoCi = R_gimbal * clone_calib.second->Rot() * clone_imu.second.first->Rot();
+      Eigen::Matrix<double, 3, 1> p_IinC = R_gimbal * clone_calib.second->pos();
+      Eigen::Matrix<double, 3, 1> p_CioinG = clone_imu.second.first->pos() - R_GtoCi.transpose() * p_IinC;
 
       // Append to our map
       clones_cami.insert({clone_imu.first, FeatureInitializer::ClonePose(R_GtoCi, p_CioinG)});

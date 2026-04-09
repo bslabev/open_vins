@@ -350,11 +350,11 @@ void ROS2Visualizer::visualize_odometry(double timestamp) {
   for (const auto &calib : state->_calib_IMUtoCAM) {
 
     Eigen::Matrix<double, 3, 3> R_GtoCi = latest_gimbal_rot.R * calib.second->Rot();
-    Eigen::Matrix<double, 3, 1> p_CioinG = calib.second->pos();
+    Eigen::Matrix<double, 3, 1> p_IinC = latest_gimbal_rot.R * calib.second->pos();
 
     Eigen::Matrix<double, 7, 1> gimbal_calib;
     gimbal_calib.block(0, 0, 4, 1) = ov_core::rot_2_quat(R_GtoCi);
-    gimbal_calib.block(4, 0, 3, 1) = p_CioinG;
+    gimbal_calib.block(4, 0, 3, 1) = p_IinC;
 
     auto gimbal_calib_ptr = std::make_shared<ov_type::PoseJPL>();     // std::shared_ptr<ov_type::PoseJPL> gimbal_calib_ptr;
     gimbal_calib_ptr->set_value(gimbal_calib);

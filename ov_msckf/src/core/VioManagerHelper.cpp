@@ -231,8 +231,9 @@ void VioManager::retriangulate_active_tracks(const ov_core::CameraData &message,
     // Calibration for this cam_id
 
     // Eigen::Matrix3d R_ItoC = gimbal_message.R * state->_calib_IMUtoCAM.at(cam_id)->Rot();
-    Eigen::Matrix3d R_ItoC = state->_clones_IMU.at(active_tracks_time).second->Rot() * state->_calib_IMUtoCAM.at(cam_id)->Rot();
-    Eigen::Vector3d p_IinC = state->_calib_IMUtoCAM.at(cam_id)->pos();
+    Eigen::Matrix3d R_gimbal = state->_clones_IMU.at(active_tracks_time).second->Rot();
+    Eigen::Matrix3d R_ItoC = R_gimbal * state->_calib_IMUtoCAM.at(cam_id)->Rot();
+    Eigen::Vector3d p_IinC = R_gimbal * state->_calib_IMUtoCAM.at(cam_id)->pos();
 
     // Convert current CAMERA position relative to global
     Eigen::Matrix3d R_GtoCi = R_ItoC * R_GtoI;
@@ -321,8 +322,9 @@ void VioManager::retriangulate_active_tracks(const ov_core::CameraData &message,
       // Assert that we have an anchor pose for this feature
       assert(feat.second->_anchor_cam_id != -1);
       // Get calibration for our anchor camera
-      Eigen::Matrix3d R_ItoC = state->_calib_IMUtoCAM.at(feat.second->_anchor_cam_id)->Rot();
-      Eigen::Vector3d p_IinC = state->_calib_IMUtoCAM.at(feat.second->_anchor_cam_id)->pos();
+      Eigen::Matrix3d R_gimbal = state->_clones_IMU.at(feat.second->_anchor_clone_timestamp).second->Rot();
+      Eigen::Matrix3d R_ItoC = R_gimbal * state->_calib_IMUtoCAM.at(feat.second->_anchor_cam_id)->Rot();
+      Eigen::Vector3d p_IinC = R_gimbal * state->_calib_IMUtoCAM.at(feat.second->_anchor_cam_id)->pos();
       // Anchor pose orientation and position
       Eigen::Matrix3d R_GtoI = state->_clones_IMU.at(feat.second->_anchor_clone_timestamp).first->Rot();
       Eigen::Vector3d p_IinG = state->_clones_IMU.at(feat.second->_anchor_clone_timestamp).first->pos();
@@ -336,9 +338,9 @@ void VioManager::retriangulate_active_tracks(const ov_core::CameraData &message,
 
   std::shared_ptr<Vec> distortion = state->_cam_intrinsics.at(0);
   std::shared_ptr<PoseJPL> calibration = state->_calib_IMUtoCAM.at(0);
-  // Eigen::Matrix<double, 3, 3> R_ItoC = state->_clones_IMU.at(active_tracks_time).second->Rot() * calibration->Rot();
-  Eigen::Matrix<double, 3, 3> R_ItoC = gimbal_message.R * calibration->Rot();
-  Eigen::Matrix<double, 3, 1> p_IinC = calibration->pos();
+  Eigen::Matrix<double, 3, 3> R_gimbal = state->_clones_IMU.at(active_tracks_time).second->Rot();
+  Eigen::Matrix<double, 3, 3> R_ItoC = R_gimbal * calibration->Rot();
+  Eigen::Matrix<double, 3, 1> p_IinC = R_gimbal * calibration->pos();
 
   // Get current IMU clone state
   std::shared_ptr<PoseJPL> clone_Ii = state->_clones_IMU.at(active_tracks_time).first;
@@ -432,8 +434,9 @@ std::vector<Eigen::Vector3d> VioManager::get_features_SLAM() {
       // Assert that we have an anchor pose for this feature
       assert(f.second->_anchor_cam_id != -1);
       // Get calibration for our anchor camera
-      Eigen::Matrix<double, 3, 3> R_ItoC = state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->Rot();
-      Eigen::Matrix<double, 3, 1> p_IinC = state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->pos();
+      Eigen::Matrix<double, 3, 3> R_gimbal = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).second->Rot();
+      Eigen::Matrix<double, 3, 3> R_ItoC = R_gimbal * state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->Rot();
+      Eigen::Matrix<double, 3, 1> p_IinC = R_gimbal * state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->pos();
       // Anchor pose orientation and position
       Eigen::Matrix<double, 3, 3> R_GtoI = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).first->Rot();
       Eigen::Matrix<double, 3, 1> p_IinG = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).first->pos();
@@ -455,8 +458,9 @@ std::vector<Eigen::Vector3d> VioManager::get_features_ARUCO() {
       // Assert that we have an anchor pose for this feature
       assert(f.second->_anchor_cam_id != -1);
       // Get calibration for our anchor camera
-      Eigen::Matrix<double, 3, 3> R_ItoC = state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->Rot();
-      Eigen::Matrix<double, 3, 1> p_IinC = state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->pos();
+      Eigen::Matrix<double, 3, 3> R_gimbal = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).second->Rot();
+      Eigen::Matrix<double, 3, 3> R_ItoC = R_gimbal * state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->Rot();
+      Eigen::Matrix<double, 3, 1> p_IinC = R_gimbal * state->_calib_IMUtoCAM.at(f.second->_anchor_cam_id)->pos();
       // Anchor pose orientation and position
       Eigen::Matrix<double, 3, 3> R_GtoI = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).first->Rot();
       Eigen::Matrix<double, 3, 1> p_IinG = state->_clones_IMU.at(f.second->_anchor_clone_timestamp).first->pos();

@@ -79,9 +79,11 @@ void UpdaterHelper::get_feature_jacobian_representation(std::shared_ptr<State> s
 
   // Anchor pose orientation and position, and camera calibration for our anchor camera
 
-  // Eigen::Matrix3d R_ItoC = gimbal_message.R * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
-  Eigen::Matrix3d R_ItoC = state->_clones_IMU.at(feature.anchor_clone_timestamp).second->Rot() * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
-  Eigen::Vector3d p_IinC = state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->pos();
+  Eigen::Matrix3d R_gimbal = state->_clones_IMU.at(feature.anchor_clone_timestamp).second->Rot();
+  Eigen::Matrix3d R_ItoC_static = state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
+  Eigen::Vector3d p_IinC_static = state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->pos();
+  Eigen::Matrix3d R_ItoC = R_gimbal * R_ItoC_static;
+  Eigen::Vector3d p_IinC = R_gimbal * p_IinC_static;
   Eigen::Matrix3d R_GtoI = state->_clones_IMU.at(feature.anchor_clone_timestamp).first->Rot();
   Eigen::Vector3d p_IinG = state->_clones_IMU.at(feature.anchor_clone_timestamp).first->pos();
   Eigen::Vector3d p_FinA = feature.p_FinA;
@@ -110,8 +112,10 @@ void UpdaterHelper::get_feature_jacobian_representation(std::shared_ptr<State> s
   // Get calibration Jacobians (for anchor clone)
   if (state->_options.do_calib_camera_pose) {
     Eigen::Matrix<double, 3, 6> H_calib;
-    H_calib.block(0, 0, 3, 3).noalias() = -R_CtoG * skew_x(p_FinA - p_IinC);
-    H_calib.block(0, 3, 3, 3) = -R_CtoG;
+    Eigen::Matrix3d R_CtoG_static = R_GtoI.transpose() * R_ItoC_static.transpose();
+    Eigen::Vector3d p_FinA_static = R_gimbal.transpose() * p_FinA;
+    H_calib.block(0, 0, 3, 3).noalias() = -R_CtoG_static * skew_x(p_FinA_static - p_IinC_static);
+    H_calib.block(0, 3, 3, 3) = -R_CtoG_static;
     x_order.push_back(state->_calib_IMUtoCAM.at(feature.anchor_cam_id));
     H_x.push_back(H_calib);
   }
@@ -273,9 +277,9 @@ void UpdaterHelper::get_feature_jacobian_full(std::shared_ptr<State> state, Upda
     assert(feature.anchor_cam_id != -1);
     // Get calibration for our anchor camera
 
-    // Eigen::Matrix3d R_ItoC = gimbal_message_rot.R * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
-    Eigen::Matrix3d R_ItoC = state->_clones_IMU.at(feature.anchor_clone_timestamp).second->Rot() * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
-    Eigen::Vector3d p_IinC = state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->pos();
+    Eigen::Matrix3d R_gimbal = state->_clones_IMU.at(feature.anchor_clone_timestamp).second->Rot();
+    Eigen::Matrix3d R_ItoC = R_gimbal * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->Rot();
+    Eigen::Vector3d p_IinC = R_gimbal * state->_calib_IMUtoCAM.at(feature.anchor_cam_id)->pos();
     // Anchor pose orientation and position
     Eigen::Matrix3d R_GtoI = state->_clones_IMU.at(feature.anchor_clone_timestamp).first->Rot();
     Eigen::Vector3d p_IinG = state->_clones_IMU.at(feature.anchor_clone_timestamp).first->pos();
@@ -321,9 +325,8 @@ void UpdaterHelper::get_feature_jacobian_full(std::shared_ptr<State> state, Upda
     
     std::shared_ptr<Vec> distortion = state->_cam_intrinsics.at(pair.first);
     std::shared_ptr<PoseJPL> calibration = state->_calib_IMUtoCAM.at(pair.first);
-    // Camera extrinsics are composed with per-clone gimbal rotation below.
-    Eigen::Matrix3d R_ItoC = calibration->Rot();
-    Eigen::Vector3d p_IinC = calibration->pos();
+    Eigen::Matrix3d R_ItoC_static = calibration->Rot();
+    Eigen::Vector3d p_IinC_static = calibration->pos();
 
     // Loop through all measurements for this specific camera
     for (size_t m = 0; m < feature.timestamps[pair.first].size(); m++) {
@@ -335,6 +338,8 @@ void UpdaterHelper::get_feature_jacobian_full(std::shared_ptr<State> state, Upda
       const double clone_ts = feature.timestamps[pair.first].at(m);
       std::shared_ptr<PoseJPL> clone_Ii = state->_clones_IMU.at(clone_ts).first;
       Eigen::Matrix3d R_gimbal = state->_clones_IMU.at(clone_ts).second->Rot();
+      Eigen::Matrix3d R_ItoC = R_gimbal * R_ItoC_static;
+      Eigen::Vector3d p_IinC = R_gimbal * p_IinC_static;
       Eigen::Matrix3d R_GtoIi = clone_Ii->Rot();
       Eigen::Vector3d p_IiinG = clone_Ii->pos();
 
@@ -411,10 +416,11 @@ void UpdaterHelper::get_feature_jacobian_full(std::shared_ptr<State> state, Upda
       // Derivative of p_FinCi in respect to camera calibration (R_ItoC, p_IinC)
       if (state->_options.do_calib_camera_pose) {
 
-        // Calculate the Jacobian
+        // The stored calibration is the neutral pose. The gimbal maps its
+        // translation into the active camera frame before projection.
         Eigen::MatrixXd dpfc_dcalib = Eigen::MatrixXd::Zero(3, 6);
-        dpfc_dcalib.block(0, 0, 3, 3) = skew_x(p_FinCi - p_IinC);
-        dpfc_dcalib.block(0, 3, 3, 3) = Eigen::Matrix<double, 3, 3>::Identity();
+        dpfc_dcalib.block(0, 0, 3, 3) = R_gimbal * skew_x(R_ItoC_static * p_FinIi);
+        dpfc_dcalib.block(0, 3, 3, 3) = R_gimbal;
 
         // Chainrule it and add it to the big jacobian
         H_x.block(2 * c, map_hx[calibration], 2, calibration->size()).noalias() += dz_dpfc * dpfc_dcalib;
